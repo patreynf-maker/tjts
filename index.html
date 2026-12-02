@@ -199,6 +199,79 @@
   if (typeof window !== "undefined") window.__postRender = function (state) { lastState = state; try { render(state); } catch (e) { console.error('Duplicados:', e); } };
   if (typeof module !== 'undefined') module.exports = { detect: detect };
 })();
+
+/* Importar turnos desde el listado "Planillas entre Fechas" (.txt de DEBO). Complemento: solo completa las filas del recuadro Turnos. */
+(function () {
+  'use strict';
+  function parse(text) {
+    var out = [], lugar = '', head = false;
+    String(text).split(/\r?\n/).forEach(function (line) {
+      var m = line.match(/^Lugar\s*:\s*(.+)$/i); if (m) lugar = m[1].trim();
+      var c = line.split('\t');
+      if (/^Plan\.?$/i.test((c[0] || '').trim())) { head = true; return; }
+      if (!head || c.length < 4) return;
+      var plan = (c[0] || '').trim(), a = (c[2] || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2}):(\d{2})/);
+      if (!/^\d+$/.test(plan) || !a) return;
+      var z = (c[3] || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{1,2}):(\d{2})/);
+      var p2 = function (n) { return ('0' + n).slice(-2); };
+      out.push({ plan: parseInt(plan, 10), fecha: a[1] + '/' + a[2] + '/' + a[3].slice(2),
+        ini: p2(a[4]) + ':' + a[5], fin: z ? p2(z[4]) + ':' + z[5] : '',
+        key: Date.UTC(+a[3], +a[2] - 1, +a[1], +a[4], +a[5]), abierto: !z });
+    });
+    out.sort(function (x, y) { return y.key - x.key || y.plan - x.plan; }); // más reciente arriba
+    return { lugar: lugar, turnos: out };
+  }
+  function toast(msg) {
+    var t = document.createElement('div');
+    t.textContent = msg;
+    t.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:99999;max-width:360px;padding:10px 14px;border-radius:10px;background:#1f2937;color:#fff;border:1px solid #10b981;font:13px system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.4)';
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 6000);
+  }
+  function load(turnos) {
+    var cont = document.getElementById('turnos-container'), add = document.getElementById('btn-add-turno');
+    var rows = cont.querySelectorAll('.turno-row'), usado = false;
+    rows.forEach(function (r) { if (r.querySelector('.turno-num').value || r.querySelector('.turno-inicio').value) usado = true; });
+    if (usado && !window.confirm('Esto reemplaza los turnos cargados actualmente. ¿Continuar?')) return false;
+    rows.forEach(function (r) { r.remove(); });
+    turnos.forEach(function () { add.click(); });
+    var nr = cont.querySelectorAll('.turno-row');
+    turnos.forEach(function (t, i) {
+      var r = nr[i]; if (!r) return;
+      r.querySelector('.turno-num').value = t.plan;
+      r.querySelector('.turno-fecha').value = t.fecha;
+      r.querySelector('.turno-inicio').value = t.ini;
+      r.querySelector('.turno-fin').value = t.fin;
+    });
+    var last = nr[nr.length - 1];
+    if (last) last.querySelector('.turno-num').dispatchEvent(new Event('change', { bubbles: true })); // la app relee todas las filas
+    return true;
+  }
+  function init() {
+    var add = document.getElementById('btn-add-turno'); if (!add || document.getElementById('btn-import-turnos')) return;
+    var btn = document.createElement('button');
+    btn.className = 'btn-icon'; btn.id = 'btn-import-turnos'; btn.type = 'button'; btn.title = 'Importar turnos desde archivo .txt (Planillas entre Fechas)';
+    btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+    btn.style.marginLeft = '6px';
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.txt,.csv,.tsv'; inp.id = 'file-turnos'; inp.style.display = 'none';
+    add.parentNode.insertBefore(btn, add.nextSibling); add.parentNode.appendChild(inp);
+    btn.addEventListener('click', function () { inp.value = ''; inp.click(); });
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var r = parse(rd.result);
+        if (!r.turnos.length) { toast('No se encontraron turnos en el archivo (se espera el listado "Planillas entre Fechas").'); return; }
+        if (load(r.turnos)) {
+          var ab = r.turnos.filter(function (t) { return t.abierto; }).length;
+          toast(r.turnos.length + ' turnos importados' + (r.lugar ? ' (' + r.lugar + ')' : '') + ', del más reciente al más antiguo.' + (ab ? ' ' + ab + ' sin cierre (abierto): completá la hora de fin.' : ''));
+        }
+      };
+      rd.readAsText(f, 'utf-8');
+    });
+  }
+  if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init(); }
+  if (typeof module !== 'undefined') module.exports = { parse: parse };
+})();
 </script>
 <script type="module" crossorigin>(function(){const a=document.createElement("link").relList;if(a&&a.supports&&a.supports("modulepreload"))return;for(const t of document.querySelectorAll('link[rel="modulepreload"]'))n(t);new MutationObserver(t=>{for(const s of t)if(s.type==="childList")for(const i of s.addedNodes)i.tagName==="LINK"&&i.rel==="modulepreload"&&n(i)}).observe(document,{childList:!0,subtree:!0});function r(t){const s={};return t.integrity&&(s.integrity=t.integrity),t.referrerPolicy&&(s.referrerPolicy=t.referrerPolicy),t.crossOrigin==="use-credentials"?s.credentials="include":t.crossOrigin==="anonymous"?s.credentials="omit":s.credentials="same-origin",s}function n(t){if(t.ep)return;t.ep=!0;const s=r(t);fetch(t.href,s)}})();function sc(e){const a=e.split(/\r?\n/).filter(d=>d.trim()!=="");let r=-1;for(let d=0;d<a.length;d++){const p=a[d].toLowerCase();if(p.startsWith("fecha")&&(p.includes("codigo")||p.includes("código"))){r=d;break}}if(r===-1)throw new Error('No se encontró la fila de encabezados en el archivo DEBO. Asegúrese de que el archivo contiene una línea que comienza con "Fecha" seguida de "Codigo".');const t=a[r].split("	").map(d=>d.trim()).filter(d=>d!==""),s=Ea(t,["fecha","date"]),i=Ea(t,["nombre","tarjeta","card","description"]),c=Ea(t,["planilla","turno"]),f=Ea(t,["importe","monto","amount"]);let o=Ea(t,["cupón","cupon","comprobante","operación","operacion","ticket","nro","voucher","cup"]);const l=Ea(t,["lote","batch"]);if(console.log("DEBO Headers detection:",{colFecha:s,colNombre:i,colPlanilla:c,colImporte:f,colCupon:o,colLote:l,allHeaders:t}),!o&&f){const d=t.indexOf(f);d!==-1&&d+1<t.length&&(o=t[d+1],console.log("DEBO: Cupón matched by position (next to Importe):",o))}const u=[];for(let d=r+1;d<a.length;d++){const p=a[d].split("	").map(v=>v.trim());if(p.length<t.length*.5||!p[0])continue;const x={};t.forEach((v,T)=>{x[v]=p[T]||""}),u.push({Fecha:ic(x[s]||""),Tarjeta:oc(x[i]||""),Planilla:c?Vt(x[c]):"",Importe:f?cc(x[f]):"",Cupón:o?Vt(x[o]):"",Lote:l?Vt(x[l]):"",_importeRaw:f&&parseFloat((x[f]||"0").replace(/\./g,"").replace(",","."))||0,_id:`debo-${d}-${Math.random().toString(36).substr(2,9)}`})}return{columns:[{key:"Fecha",label:"Fecha",type:"text"},{key:"Tarjeta",label:"Tarjeta",type:"text"},{key:"Planilla",label:"Planilla",type:"num"},{key:"Importe",label:"Importe",type:"importe"},{key:"Cupón",label:"Cupón",type:"num"},{key:"Lote",label:"Lote",type:"num"}],rows:u}}function Ea(e,a){for(const r of a){const n=e.find(t=>t.toLowerCase().trim()===r);if(n)return n}for(const r of a){const n=e.find(t=>t.toLowerCase().trim().includes(r));if(n)return n}return null}function ic(e){if(!e)return"";if(e.match(/^(\d{2})\/(\d{2})\/(\d{4})$/))return e;const r=e.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(r)return`${r[3]}/${r[2]}/${r[1]}`;const n=e.match(/^(\d{2})-(\d{2})-(\d{4})$/);return n?`${n[1]}/${n[2]}/${n[3]}`:e}function Vt(e){if(!e)return"";const a=String(e).replace(/\./g,"").replace(",",".").trim(),r=parseInt(parseFloat(a));return isNaN(r)?e:r}function cc(e){if(!e)return"";const a=String(e).replace(/\./g,"").replace(",",".").trim(),r=parseFloat(a);return isNaN(r)?e:fc(r)}function fc(e){const a=e.toFixed(2).split(".");return`${a[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")},${a[1]}`}function oc(e){if(!e)return"";let a=String(e).toLowerCase().trim();return a.includes("transferencia")||a.includes("pagoinmediato")?"TRANSFERENCIA":a.includes("mercado pago")||a.includes("mercadopago")||a==="qr"||a==="mercado_pago"?"MERCADOPAGO":a.includes("descuento")&&a.includes("pedidos")?"DESCUENTOS PEDIDOS YA":a.includes("pedidos ya")||a.includes("pedidosya")?"PEDIDOS YA":a.includes("canje")&&(a.includes("app ypf")||a.includes("ypf"))?"CANJES APP YPF":a.includes("descuentos app ypf")?"DESCUENTOS APP YPF":a.includes("app ypf")||a.includes("appyf")||a.includes("ypf app")||a.includes("ypfapp")?"APP YPF":a==="american express"?"AMEX":a==="mastercard debit"||a==="mc debit"||a==="mastercard debito"||a==="mc debito"?"MC DEBITO":a==="mastercard"||a==="mc"||a==="master"?"MC CREDITO":a==="visa"?"VISA CREDITO":a.includes("qr posnet")?"TRANSFERENCIA":(a=a.replace(/\(clover\)/g,"").trim(),a=a.replace(/[0-9]/g,"").trim(),a.toUpperCase())}function kt(e,a="auto"){if(a==="auto"){const c=e.split(`
 `)[0]||"",f=(c.match(/,/g)||[]).length,o=(c.match(/;/g)||[]).length,l=(c.match(/\t/g)||[]).length;o>f&&o>l?a=";":l>f&&l>o?a="	":a=","}const r=[];let n=[],t="",s=!1,i=0;for(;i<e.length;){const c=e[i],f=e[i+1];if(s)if(c==='"')if(f==='"'){t+='"',i+=2;continue}else{s=!1,i++;continue}else{t+=c,i++;continue}if(c==='"'){s=!0,i++;continue}if(c===a){n.push(t.trim()),t="",i++;continue}if(c==="\r"&&f===`
