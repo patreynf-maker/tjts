@@ -359,7 +359,7 @@
         `:""}
       </div>
     </div>
-  `;const l=u=>!!u&&Math.abs(u.totals.diff)<.005&&u.onlyDebo.length===0&&u.onlyClover.length===0&&!u.matched.some(h=>h.status==="diff")&&!(u.movedIn>0)&&!(u.movedOut>0);f.forEach(u=>{const h=c[u],{tarjetas:d,totals:p}=h,x=[{main:"PEDIDOS YA",sats:["DESCUENTOS PEDIDOS YA"],title:"Pedidos Ya + Descuentos"},{main:"APP YPF",sats:["DESCUENTOS APP YPF","CANJES APP YPF"],title:"App YPF + Descuentos + Canjes"}].map(L=>({...L,sats:L.sats.filter(_=>d[_])})).filter(L=>d[L.main]&&L.sats.length>0),v=new Set(x.flatMap(L=>L.sats)),T=Object.keys(d).sort().filter(L=>!v.has(L));x.forEach(L=>T.splice(T.indexOf(L.main)+1,0,...L.sats));const F=Math.abs(p.diff)<.005?"ok":"error",g=ee.expandedGroups.has(u);o+=`
+  `;const l=u=>!!u&&Math.abs(u.totals.diff)<.005&&u.onlyDebo.length===0&&u.onlyClover.length===0&&!u.matched.some(h=>h.status==="diff")&&!(u.movedIn>0)&&!(u.movedOut>0);f.forEach(u=>{const h=c[u],{tarjetas:d,totals:p}=h,x=[{main:"PEDIDOS YA",sats:["DESCUENTOS PEDIDOS YA"],title:"Pedidos Ya + Descuentos"},{main:"APP YPF",sats:["DESCUENTOS APP YPF","CANJES APP YPF"],title:"App YPF + Descuentos + Canjes"},{main:"MERCADOPAGO",sats:Object.keys(d).filter(k=>/AIRE/i.test(k)),title:"MercadoPago + Aire y agua caliente"}].map(L=>({...L,sats:L.sats.filter(_=>d[_])})).filter(L=>d[L.main]&&L.sats.length>0),v=new Set(x.flatMap(L=>L.sats)),T=Object.keys(d).sort().filter(L=>!v.has(L));x.forEach(L=>T.splice(T.indexOf(L.main)+1,0,...L.sats));const F=Math.abs(p.diff)<.005?"ok":"error",g=ee.expandedGroups.has(u);o+=`
       <div class="card-reconcile-group">
         <div class="group-header" data-planilla="${u}">
           <div class="group-title">
@@ -383,7 +383,7 @@
           </div>
         </div>
         <div class="group-body ${g?"":"collapsed"}">
-    `,T.forEach(L=>{const _=d[L],{matched:P,onlyDebo:w,onlyClover:B,totals:b}=_,D=Math.abs(b.diff)<.005?"ok":"error",R=`${u}-${L}`,M=ee.expandedItems.has(R),j=x.find(U=>U.main===L);if(j){var se=[j.main,...j.sats].every(de=>l(d[de]));const U=de=>Math.abs(de)<.005?"ok":"error",Q=[["Neto",d[j.main].totals]].concat(j.sats.map(de=>[de.startsWith("CANJES")?"Canjes":"Desc.",d[de].totals])),J=Q.reduce((de,[,H])=>de+H.diff,0);o+=`
+    `,T.forEach(L=>{const _=d[L],{matched:P,onlyDebo:w,onlyClover:B,totals:b}=_,D=Math.abs(b.diff)<.005?"ok":"error",R=`${u}-${L}`,M=ee.expandedItems.has(R),j=x.find(U=>U.main===L);if(j){var se=[j.main,...j.sats].every(de=>l(d[de]));const U=de=>Math.abs(de)<.005?"ok":"error",Q=[[j.main==="MERCADOPAGO"?"MercadoPago":"Neto",d[j.main].totals]].concat(j.sats.map(de=>[de.startsWith("CANJES")?"Canjes":/AIRE/i.test(de)?"Aire y agua":"Desc.",d[de].totals])),J=Q.reduce((de,[,H])=>de+H.diff,0);o+=`
         <div class="py-box ${se?"is-clean":""}">
           <div class="py-box-header">
             <span class="py-box-title">${j.title}</span>
